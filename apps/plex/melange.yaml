@@ -1,7 +1,7 @@
 package:
   name: plex
   # renovate: datasource=custom.plex depName=plex
-  version: 1.43.5.11079
+  version: 1.43.6.11212
   epoch: 0
   description: Plex Media Server
   copyright:
