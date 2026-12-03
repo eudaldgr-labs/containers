@@ -2,7 +2,7 @@ package:
   name: seerr
   # renovate: datasource=github-releases depName=seerr-team/seerr
   version: 3.5.2
-  epoch: 1
+  epoch: 2
   description: Media request manager for Jellyfin, Plex, Emby, Radarr, and Sonarr
   copyright:
     - license: MIT
@@ -44,8 +44,8 @@ pipeline:
     with:
       language: js
       deps: |-
-        glob@13.0.6@13.0.7
         next@16.4.2@16.4.5
+        ws@7.5.13@7.5.14
 
   - runs: |
       mkdir -p /home/build/.home
