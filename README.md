@@ -30,43 +30,22 @@
 
 | Image                                            | Description                     | Build Strategy                     |
 | :----------------------------------------------- | :------------------------------ | :--------------------------------- |
-| `ghcr.io/eudaldgr-labs/adguard`                  | AdGuard Home DNS server         | Compiled from source (Go + npm)    |
 | `ghcr.io/eudaldgr-labs/bentopdf`                 | Browser-based PDF tools         | Source-built frontend + nginx      |
-| `ghcr.io/eudaldgr-labs/bitcoin-core`             | Bitcoin Core daemon             | Compiled from source (CMake)       |
-| `ghcr.io/eudaldgr-labs/bitcoin-knots`            | Bitcoin Knots daemon            | Compiled from source (CMake)       |
-| `ghcr.io/eudaldgr-labs/chown`                    | chown CLI                       | Custom build with musl (.NET)      |
 | `ghcr.io/eudaldgr-labs/configarr`                | Arr configuration manager       | Source-built Node bundle + .NET    |
-| `ghcr.io/eudaldgr-labs/dotnet`                   | .NET Runtime                    | Wolfi packages (apko-only)         |
-| `ghcr.io/eudaldgr-labs/electrs`                  | Electrum Rust Server            | Compiled from source (Rust)        |
-| `ghcr.io/eudaldgr-labs/fulcrum`                  | Fulcrum SPV server              | Compiled from source (qmake)       |
 | `ghcr.io/eudaldgr-labs/garage`                   | S3 object storage               | Compiled from source (Rust)        |
 | `ghcr.io/eudaldgr-labs/garage-webui`             | Garage web interface            | Compiled from source (Go + pnpm)   |
-| `ghcr.io/eudaldgr-labs/ghost`                    | Ghost publishing platform       | Official npm package + yarn        |
-| `ghcr.io/eudaldgr-labs/go`                       | Go programming language         | Wolfi package (apko-only)          |
-| `ghcr.io/eudaldgr-labs/i2pd`                     | I2P daemon                      | Compiled from source (make)        |
 | `ghcr.io/eudaldgr-labs/libtorrent`               | libtorrent-rasterbar library    | Compiled from source (CMake)       |
 | `ghcr.io/eudaldgr-labs/libtorrent-v1`            | libtorrent-rasterbar 1.x        | Compiled from source (CMake)       |
 | `ghcr.io/eudaldgr-labs/lidarr`                   | Lidarr music manager            | Compiled from source (.NET + yarn) |
-| `ghcr.io/eudaldgr-labs/lnd`                      | Lightning Network Daemon        | Compiled from source (Go)          |
-| `ghcr.io/eudaldgr-labs/miniupnpc`                | MiniUPnP CLI/Library            | Compiled from source (make)        |
-| `ghcr.io/eudaldgr-labs/openssl`                  | OpenSSL CLI                     | Wolfi package (apko-only)          |
-| `ghcr.io/eudaldgr-labs/openssl-static`           | OpenSSL static library          | Repacked from Wolfi openssl-dev    |
 | `ghcr.io/eudaldgr-labs/plex`                     | Plex Media Server               | Official Debian package            |
-| `ghcr.io/eudaldgr-labs/postgres`                 | PostgreSQL database             | Wolfi package (apko-only)          |
-| `ghcr.io/eudaldgr-labs/prometheus-minimal`       | Prometheus monitoring           | Compiled from source (Go)          |
 | `ghcr.io/eudaldgr-labs/prowlarr`                 | Prowlarr indexer manager        | Compiled from source (.NET + yarn) |
-| `ghcr.io/eudaldgr-labs/python`                   | Python 3.11–3.14 runtimes       | Wolfi packages (apko-only)         |
 | `ghcr.io/eudaldgr-labs/qbittorrent`              | qBittorrent nox client          | Source-built + VueTorrent          |
 | `ghcr.io/eudaldgr-labs/qbittorrent-libtorrentv1` | qBittorrent with libtorrent 1.x | Source-built + VueTorrent          |
 | `ghcr.io/eudaldgr-labs/qt-minimal`               | Minimal Qt 6                    | Compiled from source (CMake)       |
 | `ghcr.io/eudaldgr-labs/radarr`                   | Radarr movie manager            | Compiled from source (.NET + yarn) |
-| `ghcr.io/eudaldgr-labs/rocksdb`                  | RocksDB static library          | Compiled from source (make)        |
 | `ghcr.io/eudaldgr-labs/seerr`                    | Seerr request manager           | Compiled from source (Node + pnpm) |
 | `ghcr.io/eudaldgr-labs/sonarr`                   | Sonarr TV manager               | Compiled from source (.NET + yarn) |
-| `ghcr.io/eudaldgr-labs/sqlite`                   | SQLite CLI                      | Wolfi package (apko-only)          |
 | `ghcr.io/eudaldgr-labs/tautulli`                 | Tautulli analytics for Plex     | Compiled from source (Python)      |
-| `ghcr.io/eudaldgr-labs/tor`                      | Tor anonymity network           | Compiled from source (autoconf)    |
-| `ghcr.io/eudaldgr-labs/valkey`                   | In-memory data store            | Compiled from source (make)        |
 | `ghcr.io/eudaldgr-labs/vaultwarden`              | Vaultwarden password manager    | Compiled from source (Rust)        |
 
 ### Verify Image Signatures
@@ -77,7 +56,7 @@ All images are signed with [cosign](https://github.com/sigstore/cosign) keyless 
 cosign verify \
   --certificate-identity-regexp="https://github.com/eudaldgr-labs/containers" \
   --certificate-oidc-issuer="https://token.actions.githubusercontent.com" \
-  ghcr.io/eudaldgr-labs/tor:latest
+  ghcr.io/eudaldgr-labs/vaultwarden:latest
 ```
 
 ### Image Tags
@@ -86,22 +65,11 @@ Version tags such as `0.4.8-r0`, `0.4.8`, `0.4`, `0`, and `latest` are refreshed
 
 Each rebuild also publishes a tag with the first 12 characters of the multi-architecture image digest, such as `0.4.8-r0-f83c10a9421b`. These tags are intended for pinned deployments. If one already exists, the workflow verifies that it still points to the same digest instead of overwriting it.
 
-### Python runtimes
-
-The recipes cover **3.11, 3.12, 3.13, 3.14 and 3.15**. The Python 3.10 recipe has been retired. Only 3.15 publishes `latest`.
-
-Each `apps/python-3.x` directory publishes to `ghcr.io/eudaldgr-labs/python:3.x`, with exact patch/revision aliases. Only 3.15 publishes `latest`; no competing `:3` alias is emitted. `publish.json`'s optional `streamTag` bounds the generated aliases to a minor release. These are runtime images without pip or a shell; install application dependencies during your application build.
-
-```bash
-just apko python-3.14 aarch64
-docker run --rm ghcr.io/eudaldgr-labs/python-3.14:test --version
-```
-
 ### Build isolation and reports
 
 Package matrices keep running after sibling failures. Each dependent build checks the exact local APKs it needs, per architecture, before building; unrelated failures do not block later tiers or images. A missing dependency still fails its consumer, and the workflow summary remains red for real failures. Tier barriers remain, so later builds wait for earlier tiers to finish.
 
-Local builds and CI use the digest-pinned Melange and Apko images in [`.mise/config.toml`](.mise/config.toml). No job downloads a Melange release binary. APK consumers receive exact local version constraints. Valkey's APK is named `eudaldgr-labs-valkey` to avoid Wolfi's versioned packages that provide the generic `valkey` name; its image remains `ghcr.io/eudaldgr-labs/valkey`. Each package artifact contains only that package's APKs; consumers download their dependency closure.
+Local builds and CI use the digest-pinned Melange and Apko images in [`.mise/config.toml`](.mise/config.toml). No job downloads a Melange release binary. APK consumers receive exact local version constraints. Each package artifact contains only that package's APKs; consumers download their dependency closure.
 
 Pull requests build changed packages and their consumers, including prerequisites. Shared build configuration changes select the whole catalog. Scheduled, main-branch and manual runs rebuild everything.
 
@@ -130,26 +98,24 @@ Activate [Mise](https://mise.jdx.dev/getting-started.html) in your shell, then:
 ```bash
 mise install
 just setup
-just build tor aarch64
+just build vaultwarden aarch64
 just build qbittorrent x86_64  # builds its local dependencies first
-just apko python-3.14 aarch64
+just apko vaultwarden aarch64
 ```
 
 Mise pins Python, Just, Lefthook, yq and the linters. `just lint` checks Just/Mise formatting, Actions, shell syntax and whitespace. Docker is a prerequisite; Melange and Apko run in digest-pinned containers.
 
 `just build <name> [arch]` builds and tests the required APKs with Melange, then assembles the image.
 
-`just` lists commands. `just melange <name>` builds one APK from existing prerequisites; `just melangecheck <name>` tests it; `just test <name>` builds and tests its dependency closure. `just apko <name>` assembles from existing APKs. `just scan <name>` scans that archive with Grype and Trivy; scanner errors fail, CVE findings are advisory. `just push <name>` explicitly pushes an existing local tag. `TAG=dev OWNER=my-user just build tor x86_64` overrides the image destination. Default architecture is `aarch64`.
+`just` lists commands. `just melange <name>` builds one APK from existing prerequisites; `just melangecheck <name>` tests it; `just test <name>` builds and tests its dependency closure. `just apko <name>` assembles from existing APKs. `just scan <name>` scans that archive with Grype and Trivy; scanner errors fail, CVE findings are advisory. `just push <name>` explicitly pushes an existing local tag. `TAG=dev OWNER=my-user just build vaultwarden x86_64` overrides the image destination. Default architecture is `aarch64`.
 
 `mise install` installs local Lefthook hooks. The check-only pre-commit hooks come from the shared `lefthook.common.toml` in [eudaldgr-labs/.github](https://github.com/eudaldgr-labs/.github). Use `just fmt` to format the task and tool configuration. Docker builds remain explicit or run in CI.
 
-Recipes live in `apps/<name>/`, automation code in `scripts/` and shared Melange pipelines in `.pipelines/`. `.github/` contains GitHub workflows and the reused Melange build action. The dependency graph currently has a base tier and two dependent tiers; discovery rejects deeper graphs until the workflow is extended.
+Recipes live in `apps/<name>/`, automation code in `scripts/` and shared Melange pipelines in `.pipelines/`. `.github/` contains GitHub workflows and the reused Melange build action. The workflow supports a base tier and up to two dependent tiers; discovery rejects deeper graphs until the workflow is extended.
 
-Prometheus, Garage and Seerr carry security pins for their application dependencies in an `eudaldgr-labs/bump` step, applied with omnibump by every build. A daily workflow plans patch-level fixes in Melange and opens one bot pull request per recipe; Renovate pull requests get their pins re-planned for the new release. Builds never query vulnerability databases, so the same commit always builds the same dependencies. Run `just remediate <package> [arch]` to refresh pins locally. [How remediation works, its policy and limitations](docs/remediation.md).
+Garage and Seerr carry security pins for their application dependencies in an `eudaldgr-labs/bump` step, applied with omnibump by every build. A daily workflow plans patch-level fixes in Melange and opens one bot pull request per recipe; Renovate pull requests get their pins re-planned for the new release. Builds never query vulnerability databases, so the same commit always builds the same dependencies. Run `just remediate <package> [arch]` to refresh pins locally. [How remediation works, its policy and limitations](docs/remediation.md).
 
-Ghost reads `/ghost/etc/config.production.json` through its application config symlink. Mount configuration there and persistent content under `/ghost/var`; logs live under `/ghost/log`. The config directory does not need to be `HOME`, so the image does not override `HOME`.
-
-PostgreSQL is a runtime image: provision its data directory before running it. Its default Unix socket directory is `/postgres/run`. Configarr schedules use five cron fields in UTC, with Sunday as `0` or `7` and the usual day-of-month/day-of-week matching rules.
+Configarr schedules use five cron fields in UTC, with Sunday as `0` or `7` and the usual day-of-month/day-of-week matching rules.
 
 ### Acknowledgements
 

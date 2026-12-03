@@ -6,8 +6,7 @@ applied by every build with [omnibump](https://github.com/chainguard-dev/omnibum
 same approach Wolfi uses. Builds never query vulnerability databases or pick fixes on
 their own: a package build is a function of the committed recipe.
 
-Remediation is enabled for `prometheus-minimal` (Go), `garage` (Cargo) and `seerr`
-(pnpm).
+Remediation is enabled for `garage` (Cargo) and `seerr` (pnpm).
 
 ## Recipe integration
 
@@ -100,7 +99,7 @@ Those modules are not compiled into the package, but the move is visible in the 
 
 Adapters exist for Go modules and workspaces, Cargo lockfiles and pnpm. Other package
 managers need an explicit adapter. Recipes with local APK build prerequisites would need
-planning scheduled after those prerequisites; the current three do not.
+planning scheduled after those prerequisites; the current two do not.
 
 Wolfi runtime libraries are patched separately, by the daily Apko rebuild.
 
@@ -109,8 +108,8 @@ Wolfi runtime libraries are patched separately, by the daily Apko rebuild.
 ```sh
 mise install
 just setup
-just remediate prometheus-minimal aarch64
-git diff apps/prometheus-minimal/melange.yaml
-TAG=remediation-check just build prometheus-minimal aarch64
-jq '{deps, blocked}' out/remediation/prometheus-minimal/plan.json
+just remediate garage aarch64
+git diff apps/garage/melange.yaml
+TAG=remediation-check just build garage aarch64
+jq '{deps, blocked}' out/remediation/garage/plan.json
 ```
