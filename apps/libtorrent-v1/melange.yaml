@@ -2,7 +2,7 @@ package:
   name: libtorrent-v1
   # renovate: datasource=github-releases depName=arvidn/libtorrent
   version: 1.2.20
-  epoch: 0
+  epoch: 1
   description: libtorrent-rasterbar 1.2 static BitTorrent library
   copyright:
     - license: BSD-3-Clause
@@ -22,7 +22,7 @@ environment:
       - boost-dev~1.86.0
       - linux-headers
       - pkgconf
-      - openssl-static
+      - openssl-dev~3.6
       - zlib-dev
       - zlib-static
 
