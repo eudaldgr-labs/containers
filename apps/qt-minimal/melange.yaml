@@ -2,7 +2,7 @@ package:
   name: qt-minimal
   # renovate: datasource=github-tags depName=qt/qtbase
   version: 6.12.1
-  epoch: 0
+  epoch: 1
   description: Minimal Qt 6
   copyright:
     - license: LGPL-3.0
@@ -18,7 +18,7 @@ environment:
       - busybox
       - linux-headers
       - mesa-dev
-      - openssl-static
+      - openssl-dev~3.6
       - perl
 
 pipeline:
@@ -46,7 +46,9 @@ pipeline:
         -openssl \
         -openssl-linked \
         -optimize-size \
-        -feature-optimize_full
+        -feature-optimize_full \
+        -- \
+        -DOPENSSL_USE_STATIC_LIBS=TRUE
 
   - uses: cmake/build
     with:
@@ -75,6 +77,7 @@ pipeline:
         -DCMAKE_CXX_STANDARD=17 \
         -DCMAKE_PREFIX_PATH=/usr \
         -DCMAKE_EXE_LINKER_FLAGS="-static" \
+        -DOPENSSL_USE_STATIC_LIBS=TRUE \
         -DBUILD_SHARED_LIBS=OFF
 
   - uses: cmake/build

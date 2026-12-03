@@ -24,9 +24,8 @@
         "[ \\t]+# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?(?: extractVersion=(?<extractVersion>\\S+))?(?: versioning=(?<versioning>\\S+))?\\r?\\n[ \\t]+version:[^\\n]*\\n[ \\t]+epoch:[ \\t]*\\d+",
         "(?<indentation>[ \\t]+)version:[ \\t]*[\"']?(?<currentValue>[^\\s#\"']+)[\"']?[ \\t]*\\r?\\n[ \\t]+epoch:[ \\t]*\\d+",
       ],
-      autoReplaceStringTemplate: '{{{indentation}}}version: {{#if (equals depName "bitcoinknots/bitcoin")}}{{{replace "[.]knots" "." newValue}}}{{else}}{{#if (equals depName "miniupnp/miniupnp")}}{{{replace "_" "." (replace "^miniupnpc_" "" newValue)}}}{{else}}{{#if (equals depName "lightningnetwork/lnd")}}{{{replace "-" "_" newValue}}}{{else}}{{{newValue}}}{{/if}}{{/if}}{{/if}}\n{{{indentation}}}epoch: 0',
+      autoReplaceStringTemplate: "{{{indentation}}}version: {{{newValue}}}\n{{{indentation}}}epoch: 0",
       depTypeTemplate: "melange-package-version",
-      currentValueTemplate: '{{#if (equals depName "bitcoinknots/bitcoin")}}{{{replace "^([0-9]+)[.]([0-9]+)[.]([0-9]+)$" "$1.$2.knots$3" currentValue}}}{{else}}{{#if (equals depName "miniupnp/miniupnp")}}miniupnpc_{{{replace "[.]" "_" currentValue}}}{{else}}{{#if (equals depName "lightningnetwork/lnd")}}{{{replace "_" "-" currentValue}}}{{else}}{{{currentValue}}}{{/if}}{{/if}}{{/if}}',
     },
     {
       customType: "regex",
@@ -108,23 +107,6 @@
       additionalBranchPrefix: "{{parentDir}}-major-",
     },
     {
-      description: "MiniUPnPc tags (miniupnpc_2_3_3) are compared upstream and written back as 2.3.3",
-      matchPackageNames: ["miniupnp/miniupnp"],
-      versioning: "regex:^(?:miniupnpc_)?(?<major>\\d+)[._](?<minor>\\d+)[._](?<patch>\\d+)$",
-    },
-    {
-      description: "LND releases (0.20.1-beta) are written back as APK suffixes (0.20.1_beta); release candidates (0.20.1-beta.rc1) precede them and never match",
-      matchPackageNames: ["lightningnetwork/lnd"],
-      extractVersion: "^v(?<version>.*)$",
-      versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:[_-]beta)?$",
-    },
-    {
-      description: "Knots tags (29.3.knots20260210) are written back as 29.3.20260210",
-      matchPackageNames: ["bitcoinknots/bitcoin"],
-      extractVersion: "^v(?<version>.*)$",
-      versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?:knots|\\.)(?<patch>\\d+)$",
-    },
-    {
       description: "The image's CONFIGARR_VERSION moves with the recipe version in the same pull request",
       matchFileNames: ["apps/configarr/melange.yaml", "apps/configarr/apko.yaml"],
       matchPackageNames: ["raydak-labs/configarr"],
@@ -151,9 +133,7 @@
     {
       description: "Upstream tags with a v prefix",
       matchPackageNames: [
-        "AdguardTeam/AdGuardHome",
         "arvidn/libtorrent",
-        "bitcoin/bitcoin",
         "seerr-team/seerr",
         "VueTorrent/VueTorrent",
         "vaultwarden/web-vault",
@@ -178,10 +158,6 @@
       extractVersion: "^release-(?<version>.*)$",
     },
     {
-      matchPackageNames: ["openssl/openssl"],
-      extractVersion: "^openssl-(?<version>.*)$",
-    },
-    {
       matchDatasources: ["custom.plex"],
       extractVersion: "^(?<version>\\d+\\.\\d+\\.\\d+\\.\\d+)(?:-.+)?$",
       versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$",
@@ -191,17 +167,6 @@
       matchFileNames: ["apps/libtorrent-v1/**"],
       matchPackageNames: ["arvidn/libtorrent"],
       allowedVersions: "/^1\\.2\\./",
-    },
-    {
-      description: "Keep rocksdb-10 on 10.x",
-      matchFileNames: ["apps/rocksdb-10/**"],
-      allowedVersions: "/^10\\./",
-    },
-    {
-      description: "Keep static OpenSSL on the supported 3.6 ABI",
-      matchFileNames: ["apps/openssl-static/**"],
-      matchPackageNames: ["openssl/openssl"],
-      allowedVersions: "/^3\\.6\\./",
     },
     {
       description: "Seerr requires pnpm 10; Wolfi's pnpm package has moved to 11",

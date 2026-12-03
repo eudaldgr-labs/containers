@@ -2,7 +2,7 @@ package:
   name: qbittorrent
   # renovate: datasource=github-tags depName=qbittorrent/qBittorrent
   version: 5.3.1
-  epoch: 0
+  epoch: 1
   description: qBittorrent BitTorrent client
   copyright:
     - license: GPL-2.0-only
@@ -43,7 +43,7 @@ environment:
       - samurai
       - sqlite-dev
       - unzip
-      - openssl-static
+      - openssl-dev~3.6
       - zlib-dev
       - zlib-static
 
