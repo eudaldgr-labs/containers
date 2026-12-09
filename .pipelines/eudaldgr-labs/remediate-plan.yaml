@@ -7,7 +7,7 @@ name: Propose dependency security bumps for a recipe
 needs:
   packages:
     - python-3.14
-    - osv-scanner=2.7.1-r2
+    - osv-scanner=2.7.1-r3
     - omnibump=0.23.8-r1
 
 inputs:
