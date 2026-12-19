@@ -2,14 +2,14 @@ package:
   name: vaultwarden
   # renovate: datasource=github-releases depName=dani-garcia/vaultwarden
   version: 1.37.5
-  epoch: 3
+  epoch: 4
   description: Unofficial Bitwarden-compatible server written in Rust
   copyright:
     - license: AGPL-3.0-only
 
 vars:
   # renovate: datasource=docker depName=vaultwarden/web-vault
-  web-vault-version: 2026.11.2
+  web-vault-version: 2026.12.5
 
 environment:
   contents:
