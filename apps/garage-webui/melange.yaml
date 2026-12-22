@@ -1,7 +1,7 @@
 package:
   name: garage-webui
   version: 1.1.0
-  epoch: 0
+  epoch: 1
   description: Web interface for Garage object storage
   copyright:
     - license: MIT
@@ -18,7 +18,7 @@ environment:
     packages:
       - busybox
       - nodejs-22
-      - pnpm
+      - pnpm=10.33.1-r0
 
 pipeline:
   - uses: git-checkout
@@ -26,14 +26,49 @@ pipeline:
       repository: https://github.com/khairul169/garage-webui
       tag: ${{package.version}}
 
+  - uses: eudaldgr-labs/bump
+    with:
+      language: js
+      policy: minor
+      deps: |-
+        @babel/runtime@7.25.0@7.26.10
+        @remix-run/router@1.19.0@1.23.3
+        ajv@6.12.6@6.14.0
+        brace-expansion@1.1.11@1.1.21
+        brace-expansion@2.0.1@2.1.7
+        browserslist@4.23.3@4.28.7
+        cross-spawn@7.0.3@7.1.1
+        flatted@3.3.1@3.4.2
+        js-yaml@4.1.0@4.3.2
+        micromatch@4.0.7@4.0.8
+        minimatch@3.1.2@3.1.4
+        nanoid@3.3.7@3.3.18
+        picomatch@2.3.1@2.3.2
+        postcss-selector-parser@6.1.2@6.1.5
+        postcss@8.4.41@8.5.23
+        rollup@4.20.0@4.59.0
+        semver@7.6.3@7.8.6
+        yaml@1.10.2@1.10.3
+        yaml@2.5.0@2.8.3
+
   - environment:
       CI: "true"
       HOME: /home/build/.home
     runs: |
-      pnpm install --frozen-lockfile || pnpm approve-builds @swc/core esbuild
+      pnpm install --frozen-lockfile
       pnpm run build
       mkdir -p backend/ui/dist
       cp -a dist/. backend/ui/dist/
+
+  - uses: eudaldgr-labs/bump
+    with:
+      language: go
+      policy: minor
+      modroot: backend
+      deps: |-
+        github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream@v1.7.8
+        github.com/aws/aws-sdk-go-v2/service/s3@v1.97.3
+        golang.org/x/crypto@v0.59.0
 
   - uses: go/build
     with:

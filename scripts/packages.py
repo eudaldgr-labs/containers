@@ -185,6 +185,15 @@ if __name__ == '__main__':
             if os.environ.get('BASE_SHA'):
                 changes = subprocess.check_output(['git', 'diff', '--name-only', os.environ['BASE_SHA'], 'HEAD'], text=True).splitlines()
             outputs = discover(root, int(os.environ.get('MAX_DEP_TIER', '2')), changes)
+            outputs['compare_images'] = []
+            if changes is not None:
+                existing = set(subprocess.check_output(
+                    ['git', 'ls-tree', '-r', '--name-only', os.environ['BASE_SHA'], 'apps'], text=True).splitlines())
+                outputs['compare_images'] = [n for n in outputs['apko_images']
+                                             if f'apps/{n}/apko.yaml' in existing and
+                                             (root / APPS / n / 'melange.yaml').is_file() and
+                                             any(step.get('uses') == 'eudaldgr-labs/bump' for step in
+                                                 read(root / APPS / n / 'melange.yaml')['pipeline'])]
             lines = '\n'.join(f'{key}={json.dumps(value)}' for key, value in outputs.items())
             print(lines)
             if os.environ.get('GITHUB_OUTPUT'):

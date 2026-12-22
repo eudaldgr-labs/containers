@@ -2,7 +2,7 @@ package:
   name: seerr
   # renovate: datasource=github-releases depName=seerr-team/seerr
   version: 3.5.2
-  epoch: 2
+  epoch: 3
   description: Media request manager for Jellyfin, Plex, Emby, Radarr, and Sonarr
   copyright:
     - license: MIT
@@ -28,6 +28,7 @@ environment:
       - libuv-dev
       - node-gyp
       - nodejs-22
+      - nodejs-22-dev
       - npm
       - pnpm=10.33.1-r0
       - py3.14-setuptools
@@ -39,12 +40,21 @@ pipeline:
       repository: https://github.com/seerr-team/seerr
       tag: v${{package.version}}
 
-  # Security pins written by `just remediate seerr`; reviewed in a pull request.
+  # Reviewed major overrides for the two mail subtrees and sqlite3/node-gyp.
+  # Keep the version selectors and the offline compatibility tests below.
   - uses: eudaldgr-labs/bump
     with:
       language: js
+      policy: minor
       deps: |-
+        cross-spawn@7.0.6@7.1.1
         next@16.4.2@16.4.5
+        nodemailer@7.0.13@10.2.1
+        nodemailer@9.1.1@10.2.1
+        semver@6.3.1@6.3.2
+        semver@7.7.4@7.8.6
+        semver@7.8.5@7.8.6
+        tar@7.5.22@8.0.2
         ws@7.5.13@7.5.14
 
   - runs: |
@@ -119,3 +129,41 @@ test:
         test -f /opt/seerr/dist/index.js
         test -f /opt/seerr/package.json
         node -e "require('node:inspector'); require('/opt/seerr/node_modules/sqlite3'); require('/opt/seerr/node_modules/sharp'); const pkg = require('/opt/seerr/package.json'); if (pkg.version !== '${{package.version}}') process.exit(1)"
+
+    - name: Exercise mail, archive and SQLite consumers without external services
+      runs: |
+        cd /opt/seerr
+        node <<'JS'
+        const assert = require('node:assert/strict');
+        const { createRequire } = require('node:module');
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const sqlite = require('sqlite3');
+        const Email = require('email-templates');
+        const resolveFrom = name => createRequire(require.resolve(name));
+        const mail = resolveFrom('email-templates')('nodemailer');
+        const db = new sqlite.Database(':memory:');
+        db.get('select 42 as value', (error, row) => {
+          assert.ifError(error);
+          assert.equal(row.value, 42);
+          db.close();
+        });
+        (async () => {
+          const transport = mail.createTransport({jsonTransport: true});
+          const email = new Email({transport, send: true, preview: false});
+          const sent = await email.send({message: {
+            from: 'test@example.invalid', to: 'recipient@example.invalid',
+            subject: 'offline', text: 'message'
+          }});
+          assert.ok(JSON.stringify(sent).includes('offline'));
+          const dir = fs.mkdtempSync('/tmp/tar-');
+          const tar = resolveFrom('sqlite3')('tar');
+          fs.writeFileSync(path.join(dir, 'sample'), 'test');
+          const file = path.join(dir, 'sample.tar');
+          await tar.c({file, cwd: dir}, ['sample']);
+          fs.unlinkSync(path.join(dir, 'sample'));
+          await tar.x({file, cwd: dir});
+          assert.equal(fs.readFileSync(path.join(dir, 'sample'), 'utf8'), 'test');
+          fs.rmSync(dir, {recursive: true});
+        })().catch(error => { console.error(error); process.exitCode = 1; });
+        JS

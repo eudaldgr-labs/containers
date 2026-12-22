@@ -7,12 +7,16 @@ name: Propose dependency security bumps for a recipe
 needs:
   packages:
     - python-3.14
+    - py3.14-pyyaml
     - osv-scanner=2.7.1-r3
     - omnibump=0.23.8-r1
 
 inputs:
+  deps:
+    description: Existing security pins to retain when still needed.
+    default: ""
   language:
-    description: Dependency ecosystem (go, rust or js).
+    description: Dependency ecosystem (go, rust, js, npm, nuget or python).
     required: true
   modroot:
     description: Project root, relative to the source directory.
@@ -23,4 +27,8 @@ inputs:
 
 pipeline:
   - runs: |
+      set -eu
+      cat > .remediation/pins.txt <<'DEPS'
+      ${{inputs.deps}}
+      DEPS
       python3 .remediation/engine.py plan --language "${{inputs.language}}" --policy "${{inputs.policy}}" --modroot "${{inputs.modroot}}"

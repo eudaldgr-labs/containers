@@ -2,7 +2,7 @@ package:
   name: configarr
   # renovate: datasource=github-releases depName=raydak-labs/configarr
   version: 1.43.0
-  epoch: 0
+  epoch: 1
   description: Sync TRaSH-Guides Custom Formats to Sonarr/Radarr
   copyright:
     - license: AGPL-3.0
@@ -17,7 +17,7 @@ environment:
       - build-base
       - busybox
       - ca-certificates-bundle
-      - nodejs-22
+      - nodejs-26
       - pnpm
 
 pipeline:
@@ -26,13 +26,19 @@ pipeline:
       repository: https://github.com/raydak-labs/configarr.git
       tag: v${{package.version}}
 
+  - uses: eudaldgr-labs/bump
+    with:
+      language: js
+      policy: minor
+      deps: ""
+
   - runs: |
       sed -e 's#${getEnvs().ROOT_PATH}/config#${getEnvs().ROOT_PATH}/etc#g' \
           -e 's#${getEnvs().ROOT_PATH}/repos#${getEnvs().ROOT_PATH}/var#g' \
           ./src/env.ts > _
       mv _ src/env.ts
 
-  - runs: pnpm install --frozen-lockfile || pnpm approve-builds --all
+  - runs: pnpm install --frozen-lockfile
 
   - runs: pnpm run build
 
@@ -61,7 +67,7 @@ test:
         - *wolfi-keyring
       packages:
         - busybox
-        - nodejs-22-minimal
+        - nodejs-26-minimal
         - ${{package.name}}=${{package.full-version}}
   pipeline:
     - name: Smoke test — entrypoint installed and idle ping fails

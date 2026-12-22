@@ -2,7 +2,7 @@ package:
   name: radarr
   # renovate: datasource=github-releases depName=Radarr/Radarr
   version: 7.1.2.11103
-  epoch: 0
+  epoch: 1
   description: Movie collection manager for Usenet and BitTorrent users
   copyright:
     - license: GPL-3.0
@@ -40,6 +40,13 @@ pipeline:
   - runs: |
       echo '{"sdk":{"version":"${{vars.dotnet-sdk-version}}"}}' > global.json
       sed -i 's#<TreatWarningsAsErrors>true</TreatWarningsAsErrors>#<TreatWarningsAsErrors>false</TreatWarningsAsErrors>#' src/Directory.Build.props
+
+  - uses: eudaldgr-labs/bump
+    with:
+      language: nuget
+      policy: minor
+      deps: |-
+        SixLabors.ImageSharp@3.2.0
 
   - runs: |
       case "${{build.arch}}" in

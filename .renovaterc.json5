@@ -86,6 +86,12 @@
   ],
   packageRules: [
     {
+      description: "Seerr currently requires Node.js 22",
+      matchFileNames: ["apps/nodejs-22/melange.yaml"],
+      matchPackageNames: ["node"],
+      allowedVersions: ">=22.19.0 <23.0.0",
+    },
+    {
       description: "Melange recipes are read by the managers above; ignore the org preset's generic annotation matches there",
       matchFileNames: ["apps/*/melange.yaml"],
       matchJsonata: ["$not($exists(depType))"],

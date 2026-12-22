@@ -11,6 +11,15 @@ PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 
 reports = sorted(glob.glob(os.path.join(PROJECT_ROOT, "reports/**/cve-report-*-*.json"), recursive=True))
 
+audit_path = os.path.join(PROJECT_ROOT, 'reports', 'audit.json')
+audit = {}
+if os.path.exists(audit_path):
+    with open(audit_path) as f:
+        audit = json.load(f)
+aliases = audit.get('aliases', {})
+history = audit.get('history', {})
+severity_order = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Negligible": 4, "Unknown": 5}
+
 apps = {}
 invalid_reports = []
 for rpath in reports:
@@ -63,7 +72,9 @@ for rpath in reports:
 
             for v in m.get("vulnerabilities", [m.get("vulnerability", {})]):
                 vid = v.get("id", "N/A")
+                vid = aliases.get(vid, vid)
                 key = (vid, pkg)
+                label = audit.get('labels', {}).get('|'.join((source_image, arch, vid, artifact_name, artifact_version)))
 
                 if key not in app["vulns"]:
                     app["vulns"][key] = {
@@ -71,10 +82,18 @@ for rpath in reports:
                         "severity": v.get("severity", "Unknown"),
                         "description": v.get("description", "")[:200],
                         "package": pkg,
+                        "labels": set(),
                         "fixed": v.get("fix", {}).get("versions", []),
                         "archs": set()
                     }
-                app["vulns"][key]["archs"].add(arch)
+                row = app["vulns"][key]
+                row["archs"].add(arch)
+                row["fixed"] = sorted(set(row["fixed"]) | set(v.get("fix", {}).get("versions", [])))
+                if label:
+                    row["labels"].add(label)
+                if severity_order.get(v.get("severity"), 9) < severity_order.get(row["severity"], 9):
+                    row["severity"] = v["severity"]
+                    row["description"] = v.get("description", "")[:200]
     except (ValueError, TypeError, KeyError, AttributeError, OSError) as error:
         if app is not None:
             app["archs"].discard(arch)
@@ -94,7 +113,6 @@ incomplete_count = sum(app["archs"] != expected_archs for app in apps.values())
 build_url = os.environ.get("BUILD_URL", "https://github.com/eudaldgr-labs/containers/actions/workflows/build.yaml")
 build_conclusion = os.environ.get("BUILD_CONCLUSION", "local preview")
 
-severity_order = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Negligible": 4, "Unknown": 5}
 now = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 # Summary stats
@@ -169,7 +187,7 @@ page += '''<section aria-labelledby="catalog-title">
 <label for="status-filter" class="sr-only">Scan status</label><select id="status-filter">
 <option value="all">All statuses</option><option value="issues">With CVEs</option>
 <option value="clean">No known CVEs</option><option value="incomplete">Incomplete scans</option></select></div></div>
-<p class="catalog-note">Reports describe scanned builds; tags shown are intended publish tags, not confirmation of publication.</p>
+<p class="catalog-note">Counts group confirmed aliases per package version. History covers complete scans over the last 30 days. Tags describe the intended release.</p>
 <p id="result-count" class="sr-only" role="status" aria-live="polite"></p>
 <p id="empty-state" hidden>No images match your filters.</p>
 '''
@@ -261,12 +279,20 @@ for _, app in sorted(apps.items(), key=app_sort_key):
     if meta_parts:
         meta_html = '<div class="image-meta-row">' + "".join(meta_parts) + "</div>"
 
+    observations = history.get(next(iter(source_set), ''), [])
+    if complete and len(observations) > 1:
+        current = set(observations[-1]['findings'])
+        previous = set().union(*(o['findings'] for o in observations[:-1]))
+        delta = len(previous - current)
+        source_html += (f'<span class="image-source">{delta} package advisories no longer detected '
+                        f'since {html.escape(observations[0]["date"])} · {len(observations)} complete scans</span>')
+
     # Status badge
     if not complete:
-        known = f" · {len(vulns)} CVEs" if has_issues else ""
+        known = f" · {len(vulns)} findings" if has_issues else ""
         status_badge = f'<div class="status-badge incomplete">Incomplete scan{known}</div>'
     elif has_issues:
-        status_text = f"{len(vulns)} CVEs"
+        status_text = f"{len(vulns)} findings"
         status_badge = f'<div class="status-badge has-issues"><div class="status-dot"></div>{status_text}</div>'
     else:
         status_badge = f'<div class="status-badge">{CLEAN_CHECK} No known CVEs</div>'
@@ -304,7 +330,7 @@ for _, app in sorted(apps.items(), key=app_sort_key):
           <table>
             <thead>
               <tr>
-                <th>CVE ID</th>
+                <th>Advisory</th>
                 <th>Severity</th>
                 <th>Package</th>
                 <th>Arch</th>
@@ -325,6 +351,9 @@ for _, app in sorted(apps.items(), key=app_sort_key):
             else:
                 fixed_html = '<span class="fixed-in fixed-in--unpatched">Unpatched</span>'
 
+            for label in sorted(v['labels']):
+                fixed_html += f'<span class="image-source">{html.escape(label)}</span>'
+
             # Arch chips in table
             v_archs = sorted(list(v["archs"]))
             arch_chips = " ".join(
@@ -338,7 +367,7 @@ for _, app in sorted(apps.items(), key=app_sort_key):
 
             page += f'''
               <tr class="sev-{sev_cls}">
-                <td data-label="CVE ID" class="cve-id">{html.escape(v["id"])}</td>
+                <td data-label="Advisory" class="cve-id">{html.escape(v["id"])}</td>
                 <td data-label="Severity"><span class="sev-dot sev-dot--{sev_cls}"></span><span class="sev-text sev-text--{sev_cls}">{html.escape(sev)}</span></td>
                 <td data-label="Package" class="package-name">{html.escape(v["package"])}</td>
                 <td data-label="Arch">{arch_chips}</td>
@@ -359,6 +388,9 @@ page += '</section><footer><span>eudaldgr-labs · Built with Wolfi, Melange &amp
 
 site_dir = os.path.join(PROJECT_ROOT, "site")
 os.makedirs(site_dir, exist_ok=True)
+
+with open(os.path.join(site_dir, "history.json"), "w") as f:
+    json.dump(history, f, sort_keys=True)
 
 with open(os.path.join(site_dir, "index.html"), "w") as f:
     f.write(page)

@@ -41,6 +41,7 @@ jobs:
       base_packages: ${{ steps.set.outputs.base_packages }}
       deps_tier_1: ${{ steps.set.outputs.deps_tier_1 }}
       deps_tier_2: ${{ steps.set.outputs.deps_tier_2 }}
+      compare_images: ${{ steps.set.outputs.compare_images }}
       apko_images: ${{ steps.set.outputs.apko_images }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -285,6 +286,15 @@ jobs:
         run: |
           mise install trivy
           just scan "$IMAGE_NAME" "$ARCH"
+      - name: Compare with the published platform digest
+        if: >-
+          (github.event_name == 'pull_request' || github.event_name == 'merge_group') &&
+          contains(fromJSON(needs.discover.outputs.compare_images), matrix.name)
+        env:
+          IMAGE_NAME: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
+          REPOSITORY: ${{ steps.metadata.outputs.repository }}
+        run: just compare "$IMAGE_NAME" "$ARCH" "$REGISTRY_NAMESPACE/$REPOSITORY"
       - name: Upload Grype SARIF
         if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && hashFiles(format('grype-{0}-{1}.sarif', matrix.name, matrix.arch)) != '' }}
         continue-on-error: true
@@ -329,6 +339,7 @@ jobs:
             grype-${{ matrix.name }}-${{ matrix.arch }}.sarif
             trivy-${{ matrix.name }}-${{ matrix.arch }}.sarif
             out/${{ matrix.name }}-${{ matrix.arch }}.spdx.json
+            out/comparison/${{ matrix.name }}-${{ matrix.arch }}/comparison.json
           if-no-files-found: error
           retention-days: 90
       - name: Upload release candidate

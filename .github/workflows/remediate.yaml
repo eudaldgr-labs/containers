@@ -69,6 +69,14 @@ jobs:
           extra-files: |
             out/remediation/${{ matrix.name }}/pr.md
 
+      - name: Retain plan evidence even when pins are unchanged
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan-${{ matrix.name }}
+          path: out/remediation/${{ matrix.name }}/*/plan.json
+          retention-days: 30
+          if-no-files-found: error
+
   push:
     needs: [discover, plan]
     if: ${{ !cancelled() && needs.discover.outputs.packages != '[]' }}
