@@ -2,7 +2,7 @@ package:
   name: prowlarr
   # renovate: datasource=github-releases depName=Prowlarr/Prowlarr
   version: 3.2.1.5871
-  epoch: 0
+  epoch: 1
   description: Indexer manager/proxy built for Usenet and BitTorrent
   copyright:
     - license: GPL-3.0
@@ -40,6 +40,12 @@ pipeline:
   - runs: |
       echo '{"sdk":{"version":"${{vars.dotnet-sdk-version}}"}}' > global.json
       sed -i 's#<TreatWarningsAsErrors>true</TreatWarningsAsErrors>#<TreatWarningsAsErrors>false</TreatWarningsAsErrors>#' src/Directory.Build.props
+
+  - uses: eudaldgr-labs/bump
+    with:
+      language: nuget
+      policy: minor
+      deps: ""
 
   - runs: |
       case "${{build.arch}}" in

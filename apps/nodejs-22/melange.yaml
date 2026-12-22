@@ -1,0 +1,71 @@
+package:
+  name: nodejs-22
+  # renovate: datasource=node-version depName=node versioning=node
+  version: 22.24.0
+  epoch: 0
+  description: Node.js 22 from the signed Linux distribution
+  copyright:
+    - license: MIT
+  dependencies:
+    provides:
+      - nodejs=${{package.full-version}}
+
+environment:
+  contents:
+    repositories:
+      - &repo https://packages.wolfi.dev/os
+    keyring:
+      - &key https://packages.wolfi.dev/os/wolfi-signing.rsa.pub
+    packages:
+      - busybox
+      - ca-certificates-bundle
+      - curl
+      - gpgv
+      - xz
+
+pipeline:
+  - runs: |
+      set -eu
+      case "${{build.arch}}" in
+        x86_64) arch=x64 ;;
+        aarch64) arch=arm64 ;;
+        *) exit 1 ;;
+      esac
+      version="v${{package.version}}"
+      file="node-$version-linux-$arch.tar.xz"
+      base="https://nodejs.org/dist/$version"
+      # Only trust the reviewed active Node release keys. Rotate by review.
+      curl -fsSL --retry 3 https://raw.githubusercontent.com/nodejs/release-keys/55afc97b126f104b8d265b4501f0b945230a33f0/gpg-only-active-keys/pubring.kbx -o keys.kbx
+      echo 'bb8e51afef919d60bd3731086d61e075a065877a05f0f93cbaf9e8dbe67535ad  keys.kbx' | sha256sum -c -
+      for part in SHASUMS256.txt SHASUMS256.txt.sig "$file"; do
+        curl -fsSL --retry 3 "$base/$part" -o "$part"
+      done
+      gpgv --keyring "$PWD/keys.kbx" SHASUMS256.txt.sig SHASUMS256.txt
+      awk -v file="$file" '$2 == file { print $1 "  " file; n++ } END { exit n != 1 }' SHASUMS256.txt > digest
+      sha256sum -c digest
+      tar -xJf "$file" --strip-components=1
+      install -Dm755 bin/node "${{targets.destdir}}/usr/bin/node"
+      install -Dm644 LICENSE "${{targets.destdir}}/usr/share/licenses/nodejs-22/LICENSE"
+
+subpackages:
+  - name: nodejs-22-dev
+    description: Node.js 22 native addon headers
+    pipeline:
+      - runs: |
+          mkdir -p "${{targets.subpkgdir}}/usr/include"
+          cp -a include/node "${{targets.subpkgdir}}/usr/include/"
+
+test:
+  environment:
+    contents:
+      repositories:
+        - *repo
+      keyring:
+        - *key
+      packages:
+        - busybox
+        - nodejs-22=${{package.full-version}}
+  pipeline:
+    - runs: |
+        test "$(node --version)" = "v${{package.version}}"
+        node -e "require('node:crypto').randomBytes(32)"

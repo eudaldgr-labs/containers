@@ -2,7 +2,7 @@ package:
   name: lidarr
   # renovate: datasource=github-releases depName=Lidarr/Lidarr
   version: 3.1.6.5079
-  epoch: 0
+  epoch: 1
   description: Looks and smells like Sonarr but made for music
   copyright:
     - license: GPL-3.0
@@ -40,6 +40,13 @@ pipeline:
   - runs: |
       echo '{"sdk":{"version":"${{vars.dotnet-sdk-version}}"}}' > global.json
       sed -i 's#<TreatWarningsAsErrors>true</TreatWarningsAsErrors>#<TreatWarningsAsErrors>false</TreatWarningsAsErrors>#' src/Directory.Build.props
+
+  - uses: eudaldgr-labs/bump
+    with:
+      language: nuget
+      policy: minor
+      deps: |-
+        SixLabors.ImageSharp@3.2.0
 
   - runs: |
       case "${{build.arch}}" in

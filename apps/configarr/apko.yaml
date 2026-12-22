@@ -7,7 +7,7 @@ contents:
     - wolfi-baselayout
     - ca-certificates-bundle
     - git
-    - nodejs-22-minimal
+    - nodejs-26-minimal
     - tzdata
     - configarr
 

@@ -2,7 +2,7 @@ package:
   name: bentopdf
   # renovate: datasource=github-tags depName=alam00000/bentopdf
   version: 2.8.12
-  epoch: 0
+  epoch: 1
   description: Privacy-first client-side PDF toolkit
   copyright:
     - license: AGPL-3.0-only
@@ -33,6 +33,12 @@ pipeline:
     with:
       repository: https://github.com/alam00000/bentopdf
       tag: v${{package.version}}
+
+  - uses: eudaldgr-labs/bump
+    with:
+      language: npm
+      policy: minor
+      deps: ""
 
   # Serve from the package paths as nonroot. Rewritten in place rather than patched, so
   # upstream edits elsewhere in nginx.conf do not break the build; the checks fail if a

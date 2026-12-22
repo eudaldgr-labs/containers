@@ -65,8 +65,9 @@ class RemediationTests(unittest.TestCase):
     def test_multi_ecosystem_writer_only_changes_the_selected_block(self):
         text = Path('apps/garage-webui/melange.yaml').read_text()
         changed = r.set_deps(text, ['a@1.1.0@1.1.2'], 0)
-        self.assertIn('golang.org/x/crypto@v0.59.0', changed)
-        self.assertEqual(r.set_deps(changed, [], 0), text)
+        (_, js), (_, go) = r.recipe('garage-webui')[1]
+        self.assertEqual(r.set_deps(changed, go['with']['deps'].splitlines(), 1), changed)
+        self.assertEqual(r.set_deps(changed, js['with']['deps'].splitlines(), 0), text)
         self.assertIn('a@1.1.0@1.1.2', r.set_deps(changed, [], 1))
 
     def test_cargo_can_resolve_parallel_lines(self):
