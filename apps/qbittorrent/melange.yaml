@@ -2,7 +2,7 @@ package:
   name: qbittorrent
   # renovate: datasource=github-tags depName=qbittorrent/qBittorrent
   version: 5.3.1
-  epoch: 2
+  epoch: 3
   description: qBittorrent BitTorrent client
   copyright:
     - license: GPL-2.0-only
@@ -73,6 +73,7 @@ pipeline:
         -DCMAKE_PREFIX_PATH="/usr"
         -DCMAKE_BUILD_TYPE="Release"
         -DCMAKE_CXX_STANDARD="17"
+        -DCMAKE_CXX_STANDARD_LIBRARIES="-lboost_charconv"
         -DCMAKE_EXE_LINKER_FLAGS="-static"
         -DOPENSSL_USE_STATIC_LIBS=TRUE
         -DOPENSSL_ROOT_DIR="/usr"
