@@ -10,3 +10,7 @@ melange.rsa.pub
 sbom*
 __pycache__/
 .venv/
+
+.cache/
+/grype-*.sarif
+/trivy-*.sarif

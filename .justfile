@@ -31,6 +31,7 @@ lint:
     zizmor --offline .github
     shellcheck scripts/*.sh
     git diff --check
+    "$PYTHON" -m unittest discover -s tests
 
 # Formatting is explicit and never stages files.
 fmt:
@@ -62,19 +63,36 @@ melange name='all' arch=env('ARCH', 'aarch64'):
     mkdir -p "$PACKAGES_DIR"
     "$PYTHON" -m scripts.packages "$1" melange "$2"
     pins=$("$PYTHON" -m scripts.packages pins "$1" melange)
-    just _melange build "apps/$1/melange.yaml" --arch "$2" $pins --source-dir "apps/$1" \
+    context="apps/$1"
+    if grep -q 'uses: eudaldgr-labs/bump' "$context/melange.yaml"; then
+      context=$("$PYTHON" -m scripts.remediate stage-source "$1" "$2")
+    fi
+    just _melange build "apps/$1/melange.yaml" --arch "$2" $pins --source-dir "$context" \
       --signing-key "/work/$SIGNING_KEY" --repository-append "/work/$PACKAGES_DIR" \
       --keyring-append "/work/$KEYRING" --pipeline-dir /work/.pipelines --out-dir "/work/$PACKAGES_DIR"
     just index "$2"
 
 # Propose security pins for <name> in Melange and write them into its bump step.
 remediate name arch=env('ARCH', 'x86_64'):
+    just keygen
+    mkdir -p "$PACKAGES_DIR"
+    dependencies=$("$PYTHON" -m scripts.packages order "$1" melange)
+    for dependency in $dependencies; do
+      if [[ "$dependency" != "$1" ]]; then just melange "$dependency" "$2"; fi
+    done
+    pins=$("$PYTHON" -m scripts.packages pins "$1" melange)
     context=$("$PYTHON" -m scripts.remediate prepare-plan "$1" "$2")
     rm -rf "out/remediation/$1/packages"
-    just _melange build "$context/plan.yaml" --arch "$2" --source-dir "$context" \
+    just _melange build "$context/plan.yaml" --arch "$2" $pins --source-dir "$context" \
+      --repository-append "/work/$PACKAGES_DIR" --keyring-append "/work/$KEYRING" \
       --pipeline-dir /work/.pipelines --out-dir "/work/out/remediation/$1/packages"
     "$PYTHON" -m scripts.remediate extract "$1" "$2"
     "$PYTHON" -m scripts.remediate write "$1"
+
+# Re-plan all supported recipes locally, changing only the reviewed recipe pins.
+remediate-all arch=env('ARCH', 'aarch64'):
+    names=$("$PYTHON" -m scripts.remediate opted | "$PYTHON" -c 'import json, sys; print(" ".join(json.load(sys.stdin)))')
+    for name in $names; do just remediate "$name" "$1"; done
 
 # Re-plan security pins for every opted-in recipe this branch changed.
 regenerate arch=env('ARCH', 'x86_64'):
@@ -150,6 +168,20 @@ scan name='all' arch=env('ARCH', 'aarch64'):
     fi
     bash scripts/scan.sh "$1" "$2" "$OUT_DIR/$1-$2.tar"
     trivy image --input "$OUT_DIR/$1-$2.tar" --format sarif --output "trivy-$1-$2.sarif" --exit-code 0
+
+# Re-scan the published platform digest and the local candidate with identical databases.
+verify-remediation name arch=env('ARCH', 'aarch64'):
+    just scan "$1" "$2"
+    just compare "$1" "$2" "$REGISTRY/$OWNER/$1"
+
+# Compare existing candidate scan evidence against a registry repository.
+compare name arch repository:
+    bash scripts/compare.sh "$1" "$2" "$3"
+
+# Enrich the downloaded scan reports with verified aliases and runtime availability.
+audit:
+    "$PYTHON" -m scripts.remediation.audit
+    just report
 
 # Explicitly push a previously assembled local image.
 push name:

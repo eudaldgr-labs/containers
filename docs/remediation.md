@@ -1,115 +1,135 @@
 # Dependency security remediation
 
-Recipes that compile an upstream application can carry security pins for its
-dependencies. The pins live in the recipe, are proposed by a bot pull request and are
-applied by every build with [omnibump](https://github.com/chainguard-dev/omnibump), the
-same approach Wolfi uses. Builds never query vulnerability databases or pick fixes on
-their own: a package build is a function of the committed recipe.
+The daily planner proposes changes to the `deps` blocks in Melange recipes. Package
+builds replay committed pins without contacting OSV. The image workflow separately
+checks what actually ships on each architecture.
 
-Remediation is enabled for `garage` (Cargo) and `seerr` (pnpm).
+## Run locally
 
-## Recipe integration
+After `mise install` and `just setup`, use Docker and the native architecture.
 
-Place one bump step after source preparation and before dependency installation,
-compilation or copying a second dependency tree:
+```sh
+just lint
+just remediate garage aarch64
+git diff -- apps/garage/melange.yaml
+jq '{deps, updates, blocked}' out/remediation/garage/rust/plan.json
+TAG=remediation-check just build garage aarch64
+just verify-remediation garage aarch64
+```
+
+`just remediate` defaults to x86_64 and builds local prerequisites first. It writes
+the recipe and `out/remediation/<name>/pr.md`. A changed recipe gets one epoch bump
+when its version and epoch already exist on the base branch. Use `just remediate-all
+aarch64` only when you want to re-plan every enrolled recipe. `just regenerate`
+limits this to enrolled recipes changed on the current branch.
+
+## Coverage
+
+| Recipes                          | Language | What the planner can change                                                   |
+| -------------------------------- | -------- | ----------------------------------------------------------------------------- |
+| Garage, Vaultwarden              | rust     | Cargo dependencies, including parallel 0.x lines                              |
+| Garage WebUI                     | js, go   | pnpm frontend and backend Go modules                                          |
+| Configarr, Seerr                 | js       | Exact pnpm selectors                                                          |
+| BentoPDF                         | npm      | Exact npm selectors                                                           |
+| Lidarr, Prowlarr, Radarr, Sonarr | nuget    | Direct references under src, verified through a Linux console project restore |
+| Tautulli                         | python   | Inventory only. Unidentified vendored modules are listed separately           |
+
+Add one step per language after source preparation and before dependency
+installation, compilation or copying another dependency tree.
 
 ```yaml
 - uses: eudaldgr-labs/bump
   with:
-    language: go # go, rust or js
-    deps: "" # written by `just remediate <recipe>`
-    # policy: minor
-    # modroot: subdir
+    language: go
+    modroot: backend
+    policy: minor
+    deps: ""
 ```
 
-A recipe opts in by having this step. With an empty `deps` it does nothing. With pins, it
-writes them to an omnibump deps file and runs omnibump once: `--tidy` for Go,
-`--fail-on-unapplied-pins` for Cargo, pnpm overrides followed by a lockfile-only install
-for js. omnibump treats each pin as a floor, so a pin that a newer upstream release
-already satisfies is skipped.
+Use one `name@version` per line. JS selectors include the affected version, for
+example `@scope/library@1.2.3@1.2.4`. pnpm 10 uses package.json overrides.
+pnpm 11 and later read workspace overrides. The resolver refreshes the lockfile
+with installation scripts disabled. The build rejects retained vulnerable selectors.
+Seerr copies the patched lockfile to the production tree as well as the build tree.
+Its manually selected major changes to nodemailer and tar have offline tests for
+mail generation, tar extraction and SQLite. Review the dependency paths and tests
+again when upstream changes.
 
-`deps` holds one `name@version` per line, split on the last `@`. For js the name carries a
-version selector (`lodash@4.17.20@4.17.21`) so other installed versions of the same
-package keep their own resolution.
+## How a proposal is selected
 
-For Seerr the step comes before the manifest and lockfile are copied into `package/`, so
-the production tree and the build tree consume the same overrides. pnpm is pinned to
-10.x: upstream requires pnpm 10.
+1. Melange runs the recipe through its bump steps with the planning pipeline.
+   OSV-Scanner inventories the prepared manifests with upstream ignores disabled.
+   The planner retains live pins from the pristine inventory, replays them, then
+   scans the pinned baseline. A failed replay stops planning.
+2. Consider stable fixes in ascending order. The default allows patches. The
+   optional minor policy also allows same-major updates, keeping 0.x on its
+   minor line except for golang.org/x modules. A query checks each target with OSV.
+3. Restore the original manifests for each trial, apply all proposed pins and
+   rescan the resolved graph. A compatible clean version above the requested
+   floor counts. Reject remaining targeted versions, downgrades, policy violations
+   and newly vulnerable resolutions. The planner retries groups and a bounded set
+   of pairs. For blocked JS children it can try compatible parent releases.
+4. Replay the complete proposal once more and verify both report hashes on
+   extraction. Each language produces `plan.json`, `scan-before.json` and
+   `scan-after.json`. Blocked updates include reasons, other releases and upstream
+   fix links when available. Majors and source backports require manual review.
 
-## Planning
+[omnibump](https://github.com/chainguard-dev/omnibump) handles Go, single-line
+Cargo, npm and pnpm 10. For parallel Cargo versions, the adapter uses a versioned
+Cargo package ID and a precise target per line. NuGet restores the Linux project
+and inventories its generated lockfiles. Transitive-only packages require a
+parent change. Vendored Python versions are extracted from literal assignments
+without importing application code. Go source call paths from govulncheck
+are additional evidence. Bundled code may be invisible to image scanners.
 
-`just remediate <recipe> [arch]` builds a planner recipe in Melange: the recipe's own
-steps up to the bump step, which is replaced by `eudaldgr-labs/remediate-plan`. The
-planner therefore sees the pristine upstream manifests after the same source
-preparation as the real build, and never inherits the pins it is about to recompute.
+## Runtime packages and image checks
 
-1. OSV-Scanner scans the explicit lockfiles with all packages and vulnerabilities, call
-   analysis disabled and an empty config, so upstream ignore lists cannot hide findings.
-   Go workspaces include each member module; dev dependencies are included.
-2. For each vulnerable version, the planner considers the fixed releases allowed by the
-   policy and queries OSV for each candidate, choosing the lowest one with no known
-   non-withdrawn vulnerability.
-3. Each candidate is applied with omnibump together with the already accepted pins,
-   from the pristine manifests, exactly as the build will apply the final list. The
-   result is rescanned. Downgrades, changes outside policy, newly vulnerable versions,
-   or a fix that did not land reject the candidate. omnibump errors (for example a
-   required Go co-update or an incompatible Cargo constraint) also leave it pending,
-   with omnibump's message as the reason.
-4. The final list is applied once more and rescanned; any violation aborts the plan.
-   Scanner errors and OSV failures abort too: they never produce an empty list.
-5. `write` rewrites only the `deps` input of the recipe and leaves the rest of the file
-   byte for byte. When the list changed and the current `version`/`epoch` already exists
-   on the base branch (`origin/main` by default, `REMEDIATION_BASE` to override), the
-   epoch is incremented. It also writes `out/remediation/<recipe>/pr.md`, a summary of
-   applied and pending findings.
+Seerr needs Node 22. The local nodejs-22 recipe verifies the upstream release
+keyring checksum, the detached signature on SHASUMS256.txt and the exact Linux
+archive checksum before packaging the runtime and separate headers. Renovate
+tracks 22.x. Rotate the keyring commit and checksum together after review.
+Configarr uses Wolfi Node 26. Check the actual Wolfi index on both platforms
+before relying on a rebuild for a runtime fix.
 
-The default policy is `patch`: `1.2.3` may move to a stable `1.2.x`. `policy: minor`
-permits stable updates within a major; `0.x` dependencies stay on their minor, except
-`golang.org/x/*`, which stay on 0.x by convention and ship fixes as minors.
-Prereleases, Go pseudo-versions, majors and source backports are never proposed. A
-security fix is not necessarily a SemVer patch, so some fixable findings stay pending
-until the policy is widened deliberately or upstream updates.
+On pull requests and merge groups, existing enrolled images are compared with
+the platform digest resolved from the published latest index. Grype and Trivy
+rescan that digest with database updates disabled after the candidate scan.
+Grype's database timestamp must match. New high or critical matches, severity
+escalations to critical and Grype findings below committed floors fail the job.
+A version change counts as a new match even if its advisory ID is unchanged.
+Scanner errors fail the check. The step summary and
+`out/comparison/<image>-<arch>/comparison.json` record the baseline, added,
+removed and retained matches. Verify the digest and the affected paths when
+reviewing a regression. The daily publishing run still reports findings without
+blocking on their severity.
 
-## Automation
+## Automation and reporting
 
-- `.github/workflows/remediate.yaml` runs daily and on demand. Each opted-in recipe is
-  planned in a job without write credentials (`eudaldgr-labs/.github` `pr-regenerate`);
-  a separate job commits the recipe as the GitHub App bot to `remediation/<recipe>` and
-  opens or updates a pull request with the summary (`pr-regenerate/push`). The pull request runs
-  the normal build, package tests and scans before it can be merged.
-- `.github/workflows/renovate-regenerate.yaml` re-plans recipes touched by a Renovate
-  pull request, so a new upstream release drops obsolete pins and gains new ones in the
-  same pull request. Renovate already reset the epoch there, so no extra bump is made.
+The scheduled and manual Remediate Dependencies workflow plans each recipe
+with read-only permissions. Each successful job retains its plan for 30 days,
+including unchanged plans. Only a separate bot job can push recipe changes
+and open or refresh a pull request. Renovate regeneration re-plans changed
+recipes on the Renovate branch. Both workflows use the organisation GitHub App
+secrets BOT_CLIENT_ID and BOT_APP_PRIVATE_KEY. Keep the bot email in the
+organisation preset's gitIgnoredAuthors so Renovate can rebase those branches.
 
-Both need the organisation GitHub App secrets `BOT_CLIENT_ID` and `BOT_APP_PRIVATE_KEY`,
-and the App's bot email in `gitIgnoredAuthors` of the org preset in `eudaldgr-labs/.github`, so Renovate keeps
-rebasing branches that carry the regenerated commit.
-
-## Limits
-
-The scan covers the source dependency inventory, not runtime reachability. Final image
-scanners (Grype and Trivy, advisory) cannot necessarily see dependencies bundled into
-JavaScript or native artifacts. Builds and package tests remain necessary; a successful
-compile is not a complete compatibility test.
-
-In a Go workspace omnibump applies a pin to every member module, and the policy is
-checked per dependency across the whole inventory: a pin accepted for the main module
-(`1.20.0 → 1.20.2`) can also move an example or tooling module that was on `1.19.x`.
-Those modules are not compiled into the package, but the move is visible in the build log.
-
-Adapters exist for Go modules and workspaces, Cargo lockfiles and pnpm. Other package
-managers need an explicit adapter. Recipes with local APK build prerequisites would need
-planning scheduled after those prerequisites; the current two do not.
-
-Wolfi runtime libraries are patched separately, by the daily Apko rebuild.
-
-## Local use
+For a local dashboard, download one build's reports to an empty reports directory.
 
 ```sh
-mise install
-just setup
-just remediate garage aarch64
-git diff apps/garage/melange.yaml
-TAG=remediation-check just build garage aarch64
-jq '{deps, blocked}' out/remediation/garage/plan.json
+gh run download "$RUN_ID" --pattern 'cve-report-*' --dir reports
+just audit
 ```
+
+The dashboard groups verified single-CVE aliases by image and package version
+across architectures. Raw reports remain available. It annotates runtime fixes
+found in the public Wolfi index and can use the latest successful scheduled plans
+to explain pending work. Those plans can predate the scanned build. Only complete
+two-platform observations enter the rolling 30-day history. A disappeared match
+can also reflect a scanner data change. Use a same-database comparison to confirm
+a fix.
+
+Optional `vex/*.json` files use OpenVEX statements with a repository-specific
+ISO date `expires`. An annotation needs status `not_affected`, a justification,
+an impact statement, a matching advisory name, the exact product image reference
+including its digest and a matching subcomponent package URL. It is displayed
+for that architecture until expiry. It never removes findings or waives checks.

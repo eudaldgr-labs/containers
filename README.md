@@ -77,7 +77,7 @@ Downloaded APK indexes are rebuilt with the run's signing key, including pull re
 
 Each image is built once per architecture on a native runner. The final image is scanned before a candidate digest is uploaded. Publication requires both architecture candidates from the same commit, run and attempt, builds the multi-architecture index from those digests, signs it, and then updates public aliases (`latest` last). Failed builds, scans or signatures cannot promote a candidate. Registry errors during alias promotion can still leave aliases partially updated; tags across a registry are not transactional.
 
-Grype produces JSON and SARIF in one scan; Trivy supplies a second scan. Vulnerability findings remain advisory, as before. Scanner execution errors block publication. SARIF upload failures are advisory; the scan evidence artifacts must upload successfully. Reports record the source revision, run, archive SHA-256 and candidate digest when available.
+Grype produces JSON and SARIF in one scan; Trivy supplies a second scan. For existing images enrolled in dependency remediation, PR and merge queue checks compare each platform against its published digest and block new high or critical findings and missed security floors. Scheduled scans report findings without a severity gate. Scanner execution errors block publication. SARIF upload failures are advisory; the scan evidence artifacts must upload successfully. Reports record the source revision, run, archive SHA-256 and candidate digest when available.
 
 The dashboard consumes reports and recipes from the same completed main-branch run, including failed runs. Missing architecture scans are marked **Incomplete scan**, never counted as clean. Tags in scan reports describe intended publication; follow the build link to check publishing results.
 
@@ -113,7 +113,7 @@ Mise pins Python, Just, Lefthook, yq and the linters. `just lint` checks Just/Mi
 
 Recipes live in `apps/<name>/`, automation code in `scripts/` and shared Melange pipelines in `.pipelines/`. `.github/` contains GitHub workflows and the reused Melange build action. The workflow supports a base tier and up to two dependent tiers; discovery rejects deeper graphs until the workflow is extended.
 
-Garage and Seerr carry security pins for their application dependencies in an `eudaldgr-labs/bump` step, applied with omnibump by every build. A daily workflow plans patch-level fixes in Melange and opens one bot pull request per recipe; Renovate pull requests get their pins re-planned for the new release. Builds never query vulnerability databases, so the same commit always builds the same dependencies. Run `just remediate <package> [arch]` to refresh pins locally. [How remediation works, its policy and limitations](docs/remediation.md).
+Eleven recipes use the dependency planner for Cargo, Go, pnpm, npm, NuGet and vendored Python inventory. The daily workflow proposes compatible fixes in Melange. Builds replay committed pins. Run `just remediate <package> [arch]` to refresh a recipe and `just verify-remediation <package> [arch]` after building to compare final images. See [remediation coverage, policy and limitations](docs/remediation.md).
 
 Configarr schedules use five cron fields in UTC, with Sunday as `0` or `7` and the usual day-of-month/day-of-week matching rules.
 
