@@ -2,7 +2,7 @@ package:
   name: libtorrent
   # renovate: datasource=github-releases depName=arvidn/libtorrent
   version: 2.1.3
-  epoch: 1
+  epoch: 2
   description: libtorrent-rasterbar BitTorrent library
   copyright:
     - license: BSD-1-Clause
@@ -33,6 +33,15 @@ pipeline:
       tag: v${{package.version}}
       recurse-submodules: "true"
 
+  - name: Link Boost.Charconv
+    runs: |
+      sed -i \
+        -e 's/find_public_dependency(Boost REQUIRED)$/find_public_dependency(Boost REQUIRED COMPONENTS charconv)/' \
+        -e 's/Boost::headers)$/Boost::headers Boost::charconv)/' \
+        CMakeLists.txt
+      grep -Fxq 'find_public_dependency(Boost REQUIRED COMPONENTS charconv)' CMakeLists.txt
+      grep -Fxq 'target_link_libraries(torrent-rasterbar PUBLIC Boost::headers Boost::charconv)' CMakeLists.txt
+
   - uses: cmake/configure
     with:
       opts: >
@@ -43,6 +52,7 @@ pipeline:
         -DCMAKE_INSTALL_PREFIX="/usr"
         -DCMAKE_EXE_LINKER_FLAGS="-static"
         -DBUILD_SHARED_LIBS=OFF
+        -DBoost_USE_STATIC_LIBS=ON
         -DOPENSSL_USE_STATIC_LIBS=TRUE
         -DZLIB_INCLUDE_DIR="/usr/include"
         -DZLIB_LIBRARY="/usr/lib/libz.a"
