@@ -33,7 +33,7 @@ volumes:
 environment:
   NODE_ENV: production
   # renovate: datasource=github-releases depName=raydak-labs/configarr
-  CONFIGARR_VERSION: v1.44.1
+  CONFIGARR_VERSION: v1.44.2
 
 paths:
   - path: /configarr
