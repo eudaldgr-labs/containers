@@ -8,7 +8,7 @@ needs:
   packages:
     - python-3.14
     - osv-scanner=2.8.1-r0
-    - omnibump=0.24.0-r0
+    - omnibump=0.24.1-r0
 
 inputs:
   language:
